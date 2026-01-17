@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Карта курьера | Ижевск | Холмогорова 25а</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+          crossorigin=""/>
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Шрифты как в Blink -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* СБРОС СТИЛЕЙ */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        /* ОСНОВНЫЕ СТИЛИ */
+        :root {
+            --primary: #1a73e8;
+            --primary-light: #e8f0fe;
+            --surface: #ffffff;
+            --background: #f8f9fa;
+            --text-primary: #202124;
+            --text-secondary: #5f6368;
+            --border: #dadce0;
+            --success: #188038;
+            --error: #d93025;
+            --radius: 12px;
+            --shadow: 0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.24);
+        }
+        
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--background);
+            height: 100vh;
+            overflow: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+        
+        /* КАРТА */
+        #map {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        
+        /* ШАПКА */
+        .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 60px;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            padding: 0 16px;
+            gap: 12px;
+        }
+        
+        .menu-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: none;
+            background: var(--surface);
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            cursor: pointer;
+            box-shadow: var(--shadow);
+        }
+        
+        .header-title {
+            flex: 1;
+        }
+        
+        .header-title h1 {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        
+        .header-title p {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+        
+        /* ПАНЕЛЬ УПРАВЛЕНИЯ */
+        .controls {
+            position: fixed;
+            right: 16px;
+            bottom: 100px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            z-index: 1000;
+        }
+        
+        .control-btn {
+            width: 48px;
+            height: 48px;
+            border-radius: var(--radius);
+            border: none;
+            background: var(--surface);
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            cursor: pointer;
+            box-shadow: var(--shadow);
+            transition: all 0.2s;
+        }
+        
+        .control-btn:active {
+            transform: scale(0.95);
+        }
+        
+        /* БОКОВАЯ ПАНЕЛЬ */
+        .sidebar {
+            position: fixed;
+            top: 0;
+            left: -320px;
+            width: 320px;
+            height: 100%;
+            background: var(--surface);
+            z-index: 2000;
+            transition: left 0.3s ease;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+            overflow-y: auto;
+        }
+        
+        .sidebar.active {
+            left: 0;
+        }
+        
+        .sidebar-header {
+            padding: 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .sidebar-content {
+            padding: 20px;
+        }
+        
+        /* ФОРМА ЗАМЕТКИ */
+        .note-form {
+            background: var(--surface);
+            border-radius: var(--radius);
+            padding: 20px;
+            margin: 20px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            display: none;
+            z-index: 3000;
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        
+        .note-form.active {
+            display: block;
+            animation: slideUp 0.3s ease;
+        }
+        
+        @keyframes slideUp {
+            from { transform: translateY(100px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        
+        .form-group {
+            margin-bottom: 16px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 500;
+            color: var(--text-primary);
+            font-size: 14px;
+        }
+        
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 14px;
+            background: rgba(255,255,255,0.8);
+        }
+        
+        .form-group textarea {
+            min-height: 80px;
+            resize: vertical;
+        }
+        
+        /* КНОПКИ */
+        .btn {
+            padding: 12px 24px;
+            border-radius: 8px;
+            border: none;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: all 0.2s;
+        }
+        
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+            width: 100%;
+        }
+        
+        .btn-secondary {
+            background: var(--background);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+        }
+        
+        /* СПИСОК ЗАМЕТОК */
+        .notes-list {
+            margin-top: 20px;
+        }
+        
+        .note-item {
+            padding: 16px;
+            border-radius: var(--radius);
+            background: var(--background);
+            margin-bottom: 12px;
+            border: 1px solid var(--border);
+            cursor: pointer;
+        }
+        
+        .note-item:hover {
+            border-color: var(--primary);
+        }
+        
+        .note-type {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 500;
+            margin-bottom: 8px;
+        }
+        
+        .entrance { background: #e8f0fe; color: var(--primary); }
+        .gate { background: #e6f4ea; color: var(--success); }
+        .building { background: #fef7e0; color: #f9ab00; }
+        
+        /* ИКОНКИ МАРКЕРОВ */
+        .custom-icon {
+            background: white;
+            border-radius: 50%;
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+            border: 2px solid white;
+        }
+        
+        .entrance-icon { background: var(--primary); color: white; }
+        .gate-icon { background: var(--success); color: white; }
+        .building-icon { background: #f9ab00; color: white; }
+        
+        /* АДАПТИВНОСТЬ */
+        @media (max-width: 480px) {
+            .sidebar {
+                width: 100%;
+                left: -100%;
+            }
+            
+            .note-form {
+                left: 10px;
+                right: 10px;
+            }
+        }
+        
+        /* ЗАГРУЗКА */
+        .loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: var(--background);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 4000;
+        }
+        
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid var(--border);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <!-- ЗАГРУЗКА -->
+    <div class="loading" id="loading">
+        <div class="spinner"></div>
+    </div>
+    
+    <!-- КАРТА -->
+    <div id="map"></div>
+    
+    <!-- ШАПКА -->
+    <div class="header">
+        <button class="menu-btn" onclick="toggleSidebar()">
+            <i class="fas fa-bars"></i>
+        </button>
+        <div class="header-title">
+            <h1>Карта курьера</h1>
+            <p>Холмогорова 25а • Радиус 1.5 км</p>
+        </div>
+        <button class="menu-btn" onclick="addNoteAtCenter()">
+            <i class="fas fa-plus"></i>
+        </button>
+    </div>
+    
+    <!-- ПАНЕЛЬ УПРАВЛЕНИЯ -->
+    <div class="controls">
+        <button class="control-btn" onclick="zoomIn()" title="Приблизить">
+            <i class="fas fa-plus"></i>
+        </button>
+        <button class="control-btn" onclick="zoomOut()" title="Отдалить">
+            <i class="fas fa-minus"></i>
+        </button>
+        <button class="control-btn" onclick="goToCenter()" title="Центр зоны">
+            <i class="fas fa-home"></i>
+        </button>
+        <button class="control-btn" onclick="locateMe()" title="Мое местоположение">
+            <i class="fas fa-location-arrow"></i>
+        </button>
+    </div>
+    
+    <!-- БОКОВАЯ ПАНЕЛЬ -->
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <h2><i class="fas fa-layer-group"></i> Управление</h2>
+            <button class="menu-btn" onclick="toggleSidebar()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="sidebar-content">
+            <div class="form-group">
+                <label><i class="fas fa-search"></i> Поиск адреса:</label>
+                <input type="text" id="searchInput" placeholder="Введите адрес..." onkeyup="searchAddress(event)">
+                <div id="searchResults" style="margin-top: 10px;"></div>
+            </div>
+            
+            <div class="form-group">
+                <label><i class="fas fa-filter"></i> Фильтр заметок:</label>
+                <div style="display: flex; gap: 8px; margin-top: 8px;">
+                    <button class="btn btn-secondary" onclick="filterNotes('all')" style="flex: 1;">Все</button>
+                    <button class="btn btn-secondary" onclick="filterNotes('entrance')" style="flex: 1;">Подъезды</button>
+                    <button class="btn btn-secondary" onclick="filterNotes('gate')" style="flex: 1;">Калитки</button>
+                </div>
+            </div>
+            
+            <h3 style="margin: 20px 0 10px 0;"><i class="fas fa-sticky-note"></i> Мои заметки</h3>
+            <div class="notes-list" id="notesList">
+                <!-- Заметки будут здесь -->
+            </div>
+            
+            <button class="btn btn-primary" onclick="exportData()" style="margin-top: 20px;">
+                <i class="fas fa-download"></i> Экспорт данных
+            </button>
+        </div>
+    </div>
+    
+    <!-- ФОРМА ДОБАВЛЕНИЯ ЗАМЕТКИ -->
+    <div class="note-form" id="noteForm">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h3><i class="fas fa-edit"></i> Новая заметка</h3>
+            <button class="menu-btn" onclick="closeNoteForm()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        
+        <div class="form-group">
+            <label>Тип объекта:</label>
+            <div style="display: flex; gap: 8px;">
+                <button class="btn btn-secondary" onclick="setNoteType('entrance')" id="btnEntrance" style="flex: 1;">
+                    <i class="fas fa-building"></i> Подъезд
+                </button>
+                <button class="btn btn-secondary" onclick="setNoteType('gate')" id="btnGate" style="flex: 1;">
+                    <i class="fas fa-door-closed"></i> Калитка
+                </button>
+                <button class="btn btn-secondary" onclick="setNoteType('building')" id="btnBuilding" style="flex: 1;">
+                    <i class="fas fa-home"></i> Дом
+                </button>
+            </div>
+        </div>
+        
+        <div class="form-group">
+            <label>Адрес/Описание:</label>
+            <input type="text" id="noteTitle" placeholder="Например: Дом 25а, подъезд 3">
+        </div>
+        
+        <div class="form-group">
+            <label>Код домофона/замка:</label>
+            <input type="text" id="noteCode" placeholder="#1234, *12#, 123K и т.д.">
+        </div>
+        
+        <div class="form-group">
+            <label>Этаж/Квартира:</label>
+            <input type="text" id="noteFloor" placeholder="5 этаж, кв. 42">
+        </div>
+        
+        <div class="form-group">
+            <label>Дополнительная информация:</label>
+            <textarea id="noteDescription" placeholder="Зайти со двора, домофон не работает с 18:00, кодовый замок и т.д."></textarea>
+        </div>
+        
+        <div class="form-group">
+            <label>Теги (через запятую):</label>
+            <input type="text" id="noteTags" placeholder="домофон, двор, подвал, лифт">
+        </div>
+        
+        <button class="btn btn-primary" onclick="saveNote()">
+            <i class="fas fa-save"></i> Сохранить заметку
+        </button>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+            crossorigin=""></script>
+    
+    <script>
+        // КОНФИГУРАЦИЯ
+        const CONFIG = {
+            center: [56.8520, 53.2465], // Холмогорова 25а, Ижевск
+            zoom: 16,
+            workRadius: 1500, // 1.5 км в метрах
+            mapTiles: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
+        };
+        
+        // ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ
+        let map;
+        let notes = [];
+        let currentNote = null;
+        let userLocation = null;
+        let markers = [];
+        let workZoneCircle;
+        
+        // ИНИЦИАЛИЗАЦИЯ ПРИ ЗАГРУЗКЕ
+        document.addEventListener('DOMContentLoaded', initApp);
+        
+        // ОСНОВНАЯ ФУНКЦИЯ ИНИЦИАЛИЗАЦИИ
+        function initApp() {
+            initMap();
+            loadNotes();
+            initEventListeners();
+            
+            // Скрываем загрузку
+            setTimeout(() => {
+                document.getElementById('loading').style.display = 'none';
+            }, 1000);
+        }
+        
+        // ИНИЦИАЛИЗАЦИЯ КАРТЫ
+        function initMap() {
+            // Создаем карту
+            map = L.map('map').setView(CONFIG.center, CONFIG.zoom);
+            
+            // Добавляем тайлы OpenStreetMap
+            L.tileLayer(CONFIG.mapTiles, {
+                attribution: '© OpenStreetMap contributors',
+                maxZoom: 19,
+                minZoom: 12
+            }).addTo(map);
+            
+            // Добавляем рабочую зону
+            workZoneCircle = L.circle(CONFIG.center, {
+                radius: CONFIG.workRadius,
+                color: '#1a73e8',
+                weight: 2,
+                opacity: 0.7,
+                fillColor: '#1a73e8',
+                fillOpacity: 0.1,
+                dashArray: '5, 10'
+            }).addTo(map);
+            
+            // Маркер центра
+            L.marker(CONFIG.center, {
+                icon: L.divIcon({
+                    className: 'custom-icon',
+                    html: '<i class="fas fa-warehouse"></i>',
+                    iconSize: [32, 32]
+                })
+            })
+            .addTo(map)
+            .bindPopup(`
+                <b>Центр доставки</b><br>
+                Холмогорова 25а<br>
+                Радиус: 1.5 км<br>
+                <small>${notes.length} заметок</small>
+            `);
+            
+            // Обработчик кликов по карте
+            map.on('click', function(e) {
+                // Проверяем расстояние от центра
+                const distance = map.distance(CONFIG.center, e.latlng);
+                if (distance > CONFIG.workRadius) {
+                    alert('Эта точка вне рабочей зоны (1.5 км от центра)');
+                    return;
+                }
+                
+                // Показываем форму для добавления заметки
+                currentNote = {
+                    lat: e.latlng.lat,
+                    lng: e.latlng.lng,
+                    type: 'entrance'
+                };
+                openNoteForm();
+            });
+            
+            // Обновляем координаты при движении
+            map.on('moveend', function() {
+                updateStatus();
+            });
+            
+            console.log('Карта инициализирована');
+        }
+        
+        // ЗАГРУЗКА ЗАМЕТОК ИЗ LOCALSTORAGE
+        function loadNotes() {
+            try {
+                const saved = localStorage.getItem('courier_notes');
+                if (saved) {
+                    notes = JSON.parse(saved);
+                    renderNotes();
+                    console.log(`Загружено ${notes.length} заметок`);
+                }
+            } catch (e) {
+                console.error('Ошибка загрузки заметок:', e);
+                notes = [];
+            }
+        }
+        
+        // СОХРАНЕНИЕ ЗАМЕТОК
+        function saveNotes() {
+            try {
+                localStorage.setItem('courier_notes', JSON.stringify(notes));
+                console.log('Заметки сохранены');
+            } catch (e) {
+                console.error('Ошибка сохранения заметок:', e);
+            }
+        }
+        
+        // ОТОБРАЖЕНИЕ ЗАМЕТОК НА КАРТЕ
+        function renderNotes() {
+            // Удаляем старые маркеры
+            markers.forEach(marker => map.removeLayer(marker));
+            markers = [];
+            
+            // Добавляем новые маркеры
+            notes.forEach(note => {
+                const icon = L.divIcon({
+                    className: 'custom-icon',
+                    html: getNoteIcon(note.type),
+                    iconSize: [32, 32]
+                });
+                
+                const marker = L.marker([note.lat, note.lng], { icon: icon })
+                    .addTo(map)
+                    .bindPopup(createNotePopup(note))
+                    .on('click', function() {
+                        showNoteDetails(note);
+                    });
+                
+                markers.push(marker);
+            });
+            
+            // Обновляем список в сайдбаре
+            updateNotesList();
+        }
+        
+        // ИКОНКИ ДЛЯ ЗАМЕТОК
+        function getNoteIcon(type) {
+            switch(type) {
+                case 'entrance': return '<i class="fas fa-building" style="color: #1a73e8;"></i>';
+                case 'gate': return '<i class="fas fa-door-closed" style="color: #188038;"></i>';
+                case 'building': return '<i class="fas fa-home" style="color: #f9ab00;"></i>';
+                default: return '<i class="fas fa-map-marker" style="color: #5f6368;"></i>';
+            }
+        }
+        
+        // СОЗДАНИЕ POPUP ДЛЯ ЗАМЕТКИ
+        function createNotePopup(note) {
+            let html = `<div style="min-width: 200px;">`;
+            html += `<b>${note.title || 'Без названия'}</b><br>`;
+            if (note.code) html += `<small>Код: ${note.code}</small><br>`;
+            if (note.floor) html += `<small>${note.floor}</small><br>`;
+            if (note.description) html += `<hr><small>${note.description}</small>`;
+            html += `<br><small><i>${new Date(note.date).toLocaleDateString('ru-RU')}</i></small>`;
+            html += `</div>`;
+            return html;
+        }
+        
+        // ОТКРЫТИЕ ФОРМЫ ДОБАВЛЕНИЯ ЗАМЕТКИ
+        function openNoteForm() {
+            document.getElementById('noteForm').classList.add('active');
+            setNoteType('entrance');
+        }
+        
+        // ЗАКРЫТИЕ ФОРМЫ
+        function closeNoteForm() {
+            document.getElementById('noteForm').classList.remove('active');
+            currentNote = null;
+        }
+        
+        // УСТАНОВКА ТИПА ЗАМЕТКИ
+        function setNoteType(type) {
+            currentNote.type = type;
+            
+            // Сбрасываем активные кнопки
+            ['btnEntrance', 'btnGate', 'btnBuilding'].forEach(id => {
+                document.getElementById(id).classList.remove('btn-primary');
+                document.getElementById(id).classList.add('btn-secondary');
+            });
+            
+            // Активируем выбранную кнопку
+            document.getElementById('btn' + type.charAt(0).toUpperCase() + type.slice(1))
+                .classList.add('btn-primary');
+                .classList.remove('btn-secondary');
+        }
+        
+        // СОХРАНЕНИЕ ЗАМЕТКИ
+        function saveNote() {
+            const note = {
+                id: currentNote.id || Date.now(),
+                lat: currentNote.lat,
+                lng: currentNote.lng,
+                type: currentNote.type,
+                title: document.getElementById('noteTitle').value.trim(),
+                code: document.getElementById('noteCode').value.trim(),
+                floor: document.getElementById('noteFloor').value.trim(),
+                description: document.getElementById('noteDescription').value.trim(),
+                tags: document.getElementById('noteTags').value.split(',').map(t => t.trim()).filter(t => t),
+                date: new Date().toISOString()
+            };
+            
+            if (!note.title) {
+                alert('Введите описание заметки');
+                return;
+            }
+            
+            // Добавляем или обновляем заметку
+            const index = notes.findIndex(n => n.id === note.id);
+            if (index !== -1) {
+                notes[index] = note;
+            } else {
+                notes.push(note);
+            }
+            
+            // Сохраняем и обновляем
+            saveNotes();
+            renderNotes();
+            closeNoteForm();
+            
+            alert('Заметка сохранена!');
+        }
+        
+        // ПОКАЗ ДЕТАЛЕЙ ЗАМЕТКИ
+        function showNoteDetails(note) {
+            currentNote = note;
+            
+            let details = `<div style="padding: 10px;">`;
+            details += `<h3>${note.title}</h3>`;
+            details += `<p><b>Тип:</b> ${getTypeName(note.type)}</p>`;
+            if (note.code) details += `<p><b>Код:</b> ${note.code}</p>`;
+            if (note.floor) details += `<p><b>Этаж/Кв:</b> ${note.floor}</p>`;
+            if (note.description) details += `<p><b>Описание:</b><br>${note.description}</p>`;
+            if (note.tags && note.tags.length) details += `<p><b>Теги:</b> ${note.tags.join(', ')}</p>`;
+            details += `<p><small>Добавлено: ${new Date(note.date).toLocaleString('ru-RU')}</small></p>`;
+            details += `<button onclick="editNote(${note.id})" style="margin-top: 10px; padding: 8px 16px; background: #1a73e8; color: white; border: none; border-radius: 6px;">Редактировать</button>`;
+            details += `<button onclick="deleteNote(${note.id})" style="margin-top: 10px; margin-left: 10px; padding: 8px 16px; background: #d93025; color: white; border: none; border-radius: 6px;">Удалить</button>`;
+            details += `</div>`;
+            
+            alert(details);
+        }
+        
+        // РЕДАКТИРОВАНИЕ ЗАМЕТКИ
+        function editNote(id) {
+            const note = notes.find(n => n.id === id);
+            if (note) {
+                currentNote = note;
+                document.getElementById('noteTitle').value = note.title || '';
+                document.getElementById('noteCode').value = note.code || '';
+                document.getElementById('noteFloor').value = note.floor || '';
+                document.getElementById('noteDescription').value = note.description || '';
+                document.getElementById('noteTags').value = note.tags ? note.tags.join(', ') : '';
+                setNoteType(note.type);
+                openNoteForm();
+            }
+        }
+        
+        // УДАЛЕНИЕ ЗАМЕТКИ
+        function deleteNote(id) {
+            if (confirm('Удалить эту заметку?')) {
+                notes = notes.filter(n => n.id !== id);
+                saveNotes();
+                renderNotes();
+                alert('Заметка удалена');
+            }
+        }
+        
+        // ОБНОВЛЕНИЕ СПИСКА ЗАМЕТОК В САЙДБАРЕ
+        function updateNotesList() {
+            const list = document.getElementById('notesList');
+            if (notes.length === 0) {
+                list.innerHTML = '<p style="text-align: center; color: #5f6368; padding: 20px;">Нет заметок</p>';
+                return;
+            }
+            
+            let html = '';
+            notes.forEach(note => {
+                html += `
+                    <div class="note-item" onclick="showNoteDetails(${JSON.stringify(note).replace(/"/g, '&quot;')})">
+                        <div class="note-type ${note.type}">
+                            ${getTypeName(note.type)}
+                        </div>
+                        <strong>${note.title || 'Без названия'}</strong>
+                        ${note.code ? `<p style="margin-top: 4px; font-size: 12px; color: #5f6368;">Код: ${note.code}</p>` : ''}
+                        <p style="margin-top: 4px; font-size: 11px; color: #9aa0a6;">
+                            ${new Date(note.date).toLocaleDateString('ru-RU')}
+                        </p>
+                    </div>
+                `;
+            });
+            
+            list.innerHTML = html;
+        }
+        
+        // ПОЛУЧЕНИЕ НАЗВАНИЯ ТИПА
+        function getTypeName(type) {
+            switch(type) {
+                case 'entrance': return 'Подъезд';
+                case 'gate': return 'Калитка';
+                case 'building': return 'Дом';
+                default: return 'Объект';
+            }
+        }
+        
+        // УПРАВЛЕНИЕ КАРТОЙ
+        function zoomIn() {
+            map.zoomIn();
+        }
+        
+        function zoomOut() {
+            map.zoomOut();
+        }
+        
+        function goToCenter() {
+            map.flyTo(CONFIG.center, CONFIG.zoom);
+        }
+        
+        function locateMe() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(function(position) {
+                    userLocation = [position.coords.latitude, position.coords.longitude];
+                    map.flyTo(userLocation, 18);
+                    
+                    // Проверяем, в рабочей зоне ли пользователь
+                    const distance = map.distance(CONFIG.center, userLocation);
+                    if (distance > CONFIG.workRadius) {
+                        alert('Вы вне рабочей зоны!');
+                    }
+                });
+            } else {
+                alert('Геолокация не поддерживается');
+            }
+        }
+        
+        // ДОБАВЛЕНИЕ ЗАМЕТКИ В ЦЕНТРЕ КАРТЫ
+        function addNoteAtCenter() {
+            const center = map.getCenter();
+            currentNote = {
+                lat: center.lat,
+                lng: center.lng,
+                type: 'entrance'
+            };
+            openNoteForm();
+        }
+        
+        // ПОИСК АДРЕСА
+        function searchAddress(e) {
+            if (e.key === 'Enter') {
+                const query = document.getElementById('searchInput').value;
+                if (query.length < 3) return;
+                
+                // Используем Nominatim API
+                fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=5&accept-language=ru`)
+                    .then(response => response.json())
+                    .then(data => {
+                        const results = document.getElementById('searchResults');
+                        if (data.length === 0) {
+                            results.innerHTML = '<p style="color: #d93025;">Ничего не найдено</p>';
+                            return;
+                        }
+                        
+                        let html = '';
+                        data.forEach(item => {
+                            html += `
+                                <div style="padding: 8px; border-bottom: 1px solid #eee; cursor: pointer;" 
+                                     onclick="goToLocation(${item.lat}, ${item.lon}, '${item.display_name.replace(/'/g, "\\'")}')">
+                                    <strong>${item.display_name}</strong>
+                                    <br><small>${item.type}</small>
+                                </div>
+                            `;
+                        });
+                        
+                        results.innerHTML = html;
+                    })
+                    .catch(error => {
+                        console.error('Ошибка поиска:', error);
+                        document.getElementById('searchResults').innerHTML = '<p style="color: #d93025;">Ошибка поиска</p>';
+                    });
+            }
+        }
+        
+        // ПЕРЕХОД К ЛОКАЦИИ
+        function goToLocation(lat, lon, name) {
+            map.flyTo([lat, lon], 18);
+            document.getElementById('searchResults').innerHTML = '';
+            document.getElementById('searchInput').value = name;
+        }
+        
+        // ФИЛЬТРАЦИЯ ЗАМЕТОК
+        function filterNotes(type) {
+            const filtered = type === 'all' ? notes : notes.filter(note => note.type === type);
+            
+            // Временно скрываем все маркеры
+            markers.forEach(marker => map.removeLayer(marker));
+            markers = [];
+            
+            // Показываем только отфильтрованные
+            filtered.forEach(note => {
+                const icon = L.divIcon({
+                    className: 'custom-icon',
+                    html: getNoteIcon(note.type),
+                    iconSize: [32, 32]
+                });
+                
+                const marker = L.marker([note.lat, note.lng], { icon: icon })
+                    .addTo(map)
+                    .bindPopup(createNotePopup(note));
+                
+                markers.push(marker);
+            });
+        }
+        
+        // ЭКСПОРТ ДАННЫХ
+        function exportData() {
+            const data = {
+                notes: notes,
+                config: CONFIG,
+                exportDate: new Date().toISOString()
+            };
+            
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `courier-map-backup-${new Date().toISOString().slice(0, 10)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            alert('Данные экспортированы!');
+        }
+        
+        // ОБНОВЛЕНИЕ СТАТУСА
+        function updateStatus() {
+            const center = map.getCenter();
+            console.log(`Центр: ${center.lat.toFixed(6)}, ${center.lng.toFixed(6)}`);
+        }
+        
+        // ПЕРЕКЛЮЧЕНИЕ САЙДБАРА
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('active');
+        }
+        
+        // ИНИЦИАЛИЗАЦИЯ ОБРАБОТЧИКОВ СОБЫТИЙ
+        function initEventListeners() {
+            // Закрытие формы при клике вне ее
+            document.addEventListener('click', function(e) {
+                const noteForm = document.getElementById('noteForm');
+                if (noteForm.classList.contains('active') && 
+                    !noteForm.contains(e.target) &&
+                    !e.target.classList.contains('control-btn') &&
+                    !e.target.closest('.control-btn')) {
+                    closeNoteForm();
+                }
+            });
+            
+            // Предотвращаем закрытие при клике внутри формы
+            document.getElementById('noteForm').addEventListener('click', function(e) {
+                e.stopPropagation();
+            });
+        }
+        
+        // ОТЛАДКА
+        console.log('Приложение инициализировано');
+    </script>
+</body>
+</html>
